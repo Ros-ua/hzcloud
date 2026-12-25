@@ -37,7 +37,7 @@ class RF:
         # === СОБЫТИЯ ===
         self.sostav_event = asyncio.Event()  # "звонок": пришло сообщение "Состав:"
         # === ЧИСЛА ===
-        self.version = "25.12 new year bulochka 59 too rudnik elka"
+        self.version = "25.12 new year bulochka 59 too rudnik elka comments"
         self.last_restart_at = datetime.datetime.now()
         self.vex_bot_id = 1033007754
         self.bot_id = 577009581
@@ -3940,3 +3940,11 @@ class RF:
             await self.send_command("⛏ Заснеженный Рудник")
         else:
             await self.send_command("🎄Праздничная Ёлка")
+            # self.cmd_altar = None
+            # try:
+            #     await asyncio.wait_for(self.prepare_for_caves(), timeout=3)
+            # except asyncio.TimeoutError:
+            #     print("Таймаут получения алтаря")
+            # # await self.prepare_for_caves()
+            # altar_to_send = self.cmd_altar if self.cmd_altar else self.choose_random_altar()
+            # await self.send_command(altar_to_send)
