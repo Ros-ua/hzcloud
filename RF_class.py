@@ -37,7 +37,7 @@ class RF:
         # === СОБЫТИЯ ===
         self.sostav_event = asyncio.Event()  # "звонок": пришло сообщение "Состав:"
         # === ЧИСЛА ===
-        self.version = "11.12.26 без према слив энки в 20:20"
+        self.version = "25.12 new year"
         self.last_restart_at = datetime.datetime.now()
         self.vex_bot_id = 1033007754
         self.bot_id = 577009581
@@ -550,7 +550,7 @@ class RF:
             # на новый год идти в краги после реса
             if not self.is_in_caves and not self.na_straj and not self.in_castle and not self.waiting_for_captcha and not self.is_nacheve_active and not self.after_caves:  # Используем существующее условие
                 await asyncio.sleep(1)
-                await self.send_command( "🌋 Краговые шахты")
+                await self.send_command( "❄️️ Северный полюс")
         elif any(
             phrase in line for line in lstr for phrase in [
                 "Ожидай завершения",
@@ -671,7 +671,7 @@ class RF:
                 #         await self.client.send_message(member_id, "_гш")
                 #         print(f"Отправлено сообщение участнику {member_id}: _гш")
                 # await asyncio.sleep(8)
-                await self.send_command("🚠 Отправиться в пещеры")
+                await self.send_command("🛷 Отправиться в пещеры")
             else:
                 print("bag bag bag")  # для данжей
         elif "Если ты хочешь вернуть группу" in lstr[0]:
@@ -879,7 +879,7 @@ class RF:
             await self.go_to_mine_or_altar()
         elif "[на время боевых действий проход закрыт]" in lstr[0]:
             await asyncio.sleep(1)
-            # await self.send_command( "🎄Праздничная Ёлка")
+            await self.send_command( "🎄Праздничная Ёлка")
             # убрать после праздника
             # print("Проход закрыт. Подготовка к выбору алтаря.")
             await self.prepare_for_caves()
@@ -889,7 +889,7 @@ class RF:
             # await self.client.send_message(self.group59, altar_to_send) # пересылка алтаря в группу 59
             # await self.client.send_message(self.tamplier_id, altar_to_send) # пересылка алтаря Валере
             # await self.client.send_message(self.bezvgroup, altar_to_send) # пересылка алтаря без в
-        elif "Ты прибыл в ⛏рудник." in lstr[0]:
+        elif "Ты прибыл в ⛏ Заснеженный Рудник." in lstr[0]:
             prev_state = self.kopka
             self.kopka = True
             self.after_caves = False
@@ -1194,8 +1194,8 @@ class RF:
                 await self.send_command( "💖 Пополнить здоровье")
                 print("Отправлено сообщение: 💖 Пополнить здоровье")
                 await self.wait_for_health_refill()
-                await self.send_command( "🌋 Краговые шахты")
-                print("Отправлено сообщение: 🌋 Краговые шахты")
+                await self.send_command( "❄️️ Северный полюс")
+                print("Отправлено сообщение: ❄️️ Северный полюс")
                 return
             print("Ни одно из условий не выполнено, повторная проверка через 5 секунд")
             await asyncio.sleep(1)
@@ -1284,7 +1284,7 @@ class RF:
                         await asyncio.sleep(1)
                         await self.send_command(self.location)
                     else:
-                        await self.send_command( "🌋 Краговые шахты")
+                        await self.send_command( "❄️️ Северный полюс")
                     return
             await asyncio.sleep(1)
     async def parce_4v_logs(self, msg_text):
@@ -1300,7 +1300,7 @@ class RF:
                 print(f"Basilaris HP: {basilaris_hp}")
                 # НОВАЯ ЛОГИКА: если HP = 0, сразу в рудник
                 if basilaris_hp == 0:
-                    self.cmd_altar = "⛏Рудник"
+                    self.cmd_altar = "⛏ Заснеженный Рудник"
                     print("HP Basilaris = 0, отправляемся в рудник!")
                     return
                 if basilaris_hp < self.term_low_hp_threshold and basilaris_hp > 1:
@@ -1317,7 +1317,7 @@ class RF:
                 print(f"Castitas HP: {castitas_hp}")
                 # НОВАЯ ЛОГИКА: если HP = 0, сразу в рудник
                 if castitas_hp == 0:
-                    self.cmd_altar = "⛏Рудник"
+                    self.cmd_altar = "⛏ Заснеженный Рудник"
                     print("HP Castitas = 0, отправляемся в рудник!")
                     return
                 if castitas_hp < self.term_low_hp_threshold and castitas_hp > 1:
@@ -1334,7 +1334,7 @@ class RF:
                 print(f"Aquilla HP: {aquilla_hp}")
                 # НОВАЯ ЛОГИКА: если HP = 0, сразу в рудник
                 if aquilla_hp == 0:
-                    self.cmd_altar = "⛏Рудник"
+                    self.cmd_altar = "⛏ Заснеженный Рудник"
                     print("HP Aquilla = 0, отправляемся в рудник!")
                     return
                 if aquilla_hp < self.term_low_hp_threshold and aquilla_hp > 1:
@@ -2155,7 +2155,7 @@ class RF:
                     await self.send_command("💖 Пополнить здоровье")
                     print("Отправлено сообщение: 💖 Пополнить здоровье")
                     await self.wait_for_health_refill()
-                    await self.send_command("🌋 Краговые шахты")
+                    await self.send_command("❄️️ Северный полюс")
             elif any("Подача заявок в лидеры расы" in ln for ln in lines):
                 if self.your_name not in (
                     # "Ros_Hangzhou",
@@ -2173,7 +2173,7 @@ class RF:
                 await asyncio.sleep(70)
                 self.def_rudnik = True
                 if not self.is_moving and not self.killed_on_chv and not self.is_in_caves and not self.kopka:
-                    await self.send_command( "⛏Рудник")
+                    await self.send_command( "⛏ Заснеженный Рудник")
                 await asyncio.sleep(900)  # 15 минут = 900 секунд
                 self.def_rudnik = False
                 self.after_caves = False
@@ -2183,10 +2183,10 @@ class RF:
                 # await asyncio.sleep(1)
                 # if self.is_nacheve_active and not self.is_moving:
                 #     await asyncio.sleep(3)  # Задержка перед следующим действием
-                #     await self.send_command( "⛏Рудник")
+                #     await self.send_command( "⛏ Заснеженный Рудник")
                 # else:
                 #     await asyncio.sleep(3)
-                #     await self.send_command( "⛏Рудник")
+                #     await self.send_command( "⛏ Заснеженный Рудник")
             elif any(("Castitas одолела" in ln or "Castitas не смогла одолеть" in ln or "Босс" in ln and "пал!" in ln) for ln in lines):
                 if not self.is_in_caves:
                     await asyncio.sleep(15)
@@ -2636,7 +2636,7 @@ class RF:
                     if event.sender_id == self.cave_leader_id:
                         print(f"Команда _краги от cave leader {event.sender_id} игнорируется")
                         return
-                    await self.send_command( "🌋 Краговые шахты")
+                    await self.send_command( "❄️️ Северный полюс")
                     await event.message.delete()  # Удаляем сообщение
                 elif "_restart" in message_text:
                     print("Получена команда перезапуска")
@@ -2729,7 +2729,7 @@ class RF:
                         await self.send_command( "🏛 В ген. штаб")
                         await self.arrival_hil()  # Вызываем arrival_hil после отправки в ген. штаб
                         await asyncio.sleep(2)
-                        await self.send_command( "🚠 Отправиться в пещеры")
+                        await self.send_command( "🛷 Отправиться в пещеры")
                     else:
                         await self.send_command( self.hp_binds[0][1])
                         await self.wait_for_set_change() #работает
@@ -2748,7 +2748,7 @@ class RF:
                         await self.send_command( "💖 Пополнить здоровье")
                         await self.wait_for_health_refill() #работает
                         await asyncio.sleep(2)
-                        await self.send_command( "🚠 Отправиться в пещеры")
+                        await self.send_command( "🛷 Отправиться в пещеры")
                     await event.message.delete()  # Удаляем сообщение
                 elif "_шаг" in message_text:
                     if not self.is_in_caves:
@@ -3284,12 +3284,10 @@ class RF:
             print(f"Отложки не ставим: {self.your_name} в списке исключений")
             return
         await asyncio.sleep(2)
-        now = datetime.datetime.now(datetime.timezone.utc)
-        extra = max(now.replace(hour=20, minute=54, second=0, microsecond=0) - now, datetime.timedelta())  # сколько не хватает до 20:54
-        await self.client.send_message('me', '_состав', schedule=extra + datetime.timedelta(minutes=20))
+        await self.client.send_message('me', '_состав', schedule=datetime.timedelta(minutes=20))
         await asyncio.sleep(2)
         cave_delay = randint(25, 40)  # случайная минута возврата, чтобы не палиться
-        await self.client.send_message('me', '_пещера', schedule=extra + datetime.timedelta(minutes=cave_delay))
+        await self.client.send_message('me', '_пещера', schedule=datetime.timedelta(minutes=cave_delay))
         print(f"Отложки поставлены: '_состав' +20 мин, '_пещера' +{cave_delay} мин")
     async def time_cave(self, lstr):  # Добавлен параметр lstr
         self.is_cave_leader = any(f"/group_guild_join_{self.cave_leader_id}" in line for line in lstr)
@@ -3323,11 +3321,7 @@ class RF:
             wait_time = (next_check - now).total_seconds()
             print(f"Ожидание до следующего {CHECK_HOUR}:{CHECK_MINUTE}: {wait_time} секунд.")
             # await self.client.send_message(self.cave_leader_id, f"Ожидание до следующего {CHECK_HOUR}:{CHECK_MINUTE}: {wait_time} секунд.")  # Отправка сообщения
-            rest = min(wait_time, 34 * 60)          # остаток от 20:20 до 20:54
-            await asyncio.sleep(wait_time - rest)   # ждём до 20:20
-            if self.prem or self.is_in_caves:
-                await asyncio.sleep(rest)           # прем или в пещере: ждём до 20:54
-                rest = 0
+            await asyncio.sleep(wait_time)
             # Условие выхода из цикла (например, по какому-то флагу)
             if not self.is_in_caves or not self.is_cave_leader:  # Если не в пещере или не лидер, выходим из цикла
                 # await self.client.send_message(self.cave_leader_id, "Вы не были в пещере или не нажали кнопку.")  # Сообщение о том, что не нажали
@@ -3335,7 +3329,7 @@ class RF:
                     await asyncio.sleep(3)
                     # await self.send_command( "/daily")
                     await self.send_command(self.location)  # идём на свою локацию
-                    print(f"Не в пещере, отправлена локация: {self.location}")
+                    print(f"20:54: не в пещере, отправлена локация: {self.location}")
                     if self.is_cave_leader:  # только лидер ставит отложки возврата в пещеры
                         await self.schedule_cave_return()
                 break
@@ -3350,7 +3344,6 @@ class RF:
             # await self.send_command( "/daily")
             # await self.client.send_message(self.cave_leader_id, "Вы были в пещере и нажали кнопку.")  # Сообщение о нажатии
             break  # Выход из цикла сразу после нажатия кнопки
-        await asyncio.sleep(rest)  # после слива в 20:20 до 20:54 не запускать задачу повторно
         self.cave_task_running = False  # Сбрасываем флаг, когда задача завершена
     async def prepare_for_caves(self):
         print("Начало prepare_for_caves()")
@@ -3915,7 +3908,7 @@ class RF:
             await asyncio.sleep(1)
     async def go_to_mine_or_altar(self):
         if not self.chv_is_running:
-            await self.send_command("⛏Рудник")
+            await self.send_command("⛏ Заснеженный Рудник")
         else:
             self.cmd_altar = None
             try:
