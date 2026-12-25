@@ -2384,9 +2384,13 @@ class RF:
         print("Устанавливаем обработчик сообщений для common_cave")
         @self.client.on(events.NewMessage(from_users=[self.tomat_id, self.ros_id, self.kroha_id, self.tamplier_id, self.enot_id, self.john_id, self.pchelka_id, 5596818972, self.ded_id]))
         async def handle_specific_user_messages(event):
-            if event.is_private:  # Проверяем, что сообщение пришло из личного чата
-                print(f"Получено новое личное сообщение от пользователя {event.sender_id}: {event.message.text}")
-                message_text = event.message.text.lower().strip()
+            message_text = (event.message.text or "").lower().strip()
+            group_command = (
+                not event.is_private and event.chat_id == self.group59
+                and message_text in ("_restart", "_булочка")
+            )
+            if event.is_private or group_command:
+                print(f"Получено новое сообщение от пользователя {event.sender_id}: {event.message.text}")
                 print(f"Преобразованный текст сообщения: {message_text}")
                 # Проверяем текст сообщения и выполняем соответствующие действия
                 if "_банка" in message_text or "_банку" in message_text or "_пить" in message_text:
@@ -2640,12 +2644,21 @@ class RF:
                     await event.message.delete()  # Удаляем сообщение
                 elif "_restart" in message_text:
                     print("Получена команда перезапуска")
-                    await event.message.delete()  # Удаляем сообщение
+                    if not group_command:
+                        await event.message.delete()  # Удаляем сообщение в ЛС
                     restart_text = self._format_restart_age()
-                    msg = await self.client.send_message(event.chat_id, f"{self.version}\nРестарт: {restart_text}")
+                    version_text = f"{self.version}\nРестарт: {restart_text}"
+                    if group_command:
+                        version_text = f"{self.your_name}\n{version_text}"
+                    msg = await self.client.send_message(event.chat_id, version_text)
                     await asyncio.sleep(5)
                     await msg.delete()  # Удаляем сообщение о версии
-                    await asyncio.sleep(1)
+                    await asyncio.sleep(5 if group_command else 1)
+                    if group_command and event.message.out:
+                        try:
+                            await event.message.delete()  # Только автор, через 10 секунд
+                        except Exception as e:
+                            print(f"Не удалось удалить команду рестарта из группы 59: {e}")
                     await self.client.disconnect()
                     import os, sys
                     os.execv(sys.executable, [sys.executable] + sys.argv) #перезапуск скрипта
@@ -2828,10 +2841,19 @@ class RF:
                         self.mob_heal = 500
                     await event.message.delete()
                 elif "_булочка" in message_text:
+                    if group_command and event.message.out:
+                        async def delete_bulochka_later(msg=event.message):
+                            await asyncio.sleep(10)
+                            try:
+                                await msg.delete()
+                            except Exception as e:
+                                print(f"Не удалось удалить команду булочки из группы 59: {e}")
+                        asyncio.create_task(delete_bulochka_later())
                     await asyncio.sleep(1)
                     # await self.client.send_message(self.cave_leader_id, "булочка")
                     self.is_in_caves = self.is_has_hil = self.is_has_res = self.extra_hil = True
-                    await event.message.delete()  # Удаляем сообщение
+                    if not group_command:
+                        await event.message.delete()  # Удаляем сообщение в ЛС
                     await asyncio.sleep(1)
                     # self.last_bind = self.after_bind
                     # Сначала проверяем текущее здоровье через /hero
