@@ -3284,10 +3284,12 @@ class RF:
             print(f"Отложки не ставим: {self.your_name} в списке исключений")
             return
         await asyncio.sleep(2)
-        await self.client.send_message('me', '_состав', schedule=datetime.timedelta(minutes=20))
+        now = datetime.datetime.now(datetime.timezone.utc)
+        extra = max(now.replace(hour=20, minute=54, second=0, microsecond=0) - now, datetime.timedelta())  # сколько не хватает до 20:54
+        await self.client.send_message('me', '_состав', schedule=extra + datetime.timedelta(minutes=20))
         await asyncio.sleep(2)
         cave_delay = randint(25, 40)  # случайная минута возврата, чтобы не палиться
-        await self.client.send_message('me', '_пещера', schedule=datetime.timedelta(minutes=cave_delay))
+        await self.client.send_message('me', '_пещера', schedule=extra + datetime.timedelta(minutes=cave_delay))
         print(f"Отложки поставлены: '_состав' +20 мин, '_пещера' +{cave_delay} мин")
     async def time_cave(self, lstr):  # Добавлен параметр lstr
         self.is_cave_leader = any(f"/group_guild_join_{self.cave_leader_id}" in line for line in lstr)
@@ -3321,7 +3323,11 @@ class RF:
             wait_time = (next_check - now).total_seconds()
             print(f"Ожидание до следующего {CHECK_HOUR}:{CHECK_MINUTE}: {wait_time} секунд.")
             # await self.client.send_message(self.cave_leader_id, f"Ожидание до следующего {CHECK_HOUR}:{CHECK_MINUTE}: {wait_time} секунд.")  # Отправка сообщения
-            await asyncio.sleep(wait_time)
+            rest = min(wait_time, 34 * 60)          # остаток от 20:20 до 20:54
+            await asyncio.sleep(wait_time - rest)   # ждём до 20:20
+            if self.prem or self.is_in_caves:
+                await asyncio.sleep(rest)           # прем или в пещере: ждём до 20:54
+                rest = 0
             # Условие выхода из цикла (например, по какому-то флагу)
             if not self.is_in_caves or not self.is_cave_leader:  # Если не в пещере или не лидер, выходим из цикла
                 # await self.client.send_message(self.cave_leader_id, "Вы не были в пещере или не нажали кнопку.")  # Сообщение о том, что не нажали
@@ -3329,7 +3335,7 @@ class RF:
                     await asyncio.sleep(3)
                     # await self.send_command( "/daily")
                     await self.send_command(self.location)  # идём на свою локацию
-                    print(f"20:54: не в пещере, отправлена локация: {self.location}")
+                    print(f"Не в пещере, отправлена локация: {self.location}")
                     if self.is_cave_leader:  # только лидер ставит отложки возврата в пещеры
                         await self.schedule_cave_return()
                 break
@@ -3344,6 +3350,7 @@ class RF:
             # await self.send_command( "/daily")
             # await self.client.send_message(self.cave_leader_id, "Вы были в пещере и нажали кнопку.")  # Сообщение о нажатии
             break  # Выход из цикла сразу после нажатия кнопки
+        await asyncio.sleep(rest)  # после слива в 20:20 до 20:54 не запускать задачу повторно
         self.cave_task_running = False  # Сбрасываем флаг, когда задача завершена
     async def prepare_for_caves(self):
         print("Начало prepare_for_caves()")
