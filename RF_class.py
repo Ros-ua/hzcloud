@@ -37,7 +37,7 @@ class RF:
         # === СОБЫТИЯ ===
         self.sostav_event = asyncio.Event()  # "звонок": пришло сообщение "Состав:"
         # === ЧИСЛА ===
-        self.version = "25.12 new year bulochka 59 too"
+        self.version = "25.12 new year bulochka 59 too rudnik"
         self.last_restart_at = datetime.datetime.now()
         self.vex_bot_id = 1033007754
         self.bot_id = 577009581
@@ -889,7 +889,7 @@ class RF:
             # await self.client.send_message(self.group59, altar_to_send) # пересылка алтаря в группу 59
             # await self.client.send_message(self.tamplier_id, altar_to_send) # пересылка алтаря Валере
             # await self.client.send_message(self.bezvgroup, altar_to_send) # пересылка алтаря без в
-        elif "Ты прибыл в ⛏ Заснеженный Рудник." in lstr[0]:
+        elif "Ты прибыл в ⛏️рудник." in lstr[0]:
             prev_state = self.kopka
             self.kopka = True
             self.after_caves = False
