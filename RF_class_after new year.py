@@ -34,10 +34,14 @@ class RF:
         self.is_cave_leader = self.chv_is_running = self.is_run = self.na_nashem_altare = self.def_rudnik = self.after_caves = self.na_straj = self.is_player_dead = self.fast_cave = self.cave_task_running = self.waiting_for_captcha = self.is_moving = self.in_castle = self.v_terminale = self.is_training = self.cave_message_pinned = self.prem = self.go_term_Aquilla = self.go_term_Basilaris = self.go_term_Castitas = self.is_in_caves = self.is_in_gh = self.is_has_hil = self.is_has_res = self.is_nacheve_active = self.in_battle = self.term_low_hp = self.war_in_hour = False
         # === ВСЕ ЧТО РАВНО NONE ===
         self.cave_buttons_message = self.elka_active = self.last_command = self.killed_on_chv = self.rf_message = self.last_talisman_info = self.cmd_altar = self.last_bind = self.after_bind = self.last_set_kingRagnar = self.move_timer = self.last_energy_message = self.got_reward = self.terminal_type = self.steps = self.cave_message_id = self.last_step = self.current_location = self.drink_status_message_id = self.group_members = None
+        self._mob_drink_series = 0
+        self._mob_direct_pending = None
+        self._mob_direct_last_zero = self._mob_direct_last_ack = 0
+        self._mob_direct_blocked_series = None
         # === СОБЫТИЯ ===
         self.sostav_event = asyncio.Event()  # "звонок": пришло сообщение "Состав:"
         # === ЧИСЛА ===
-        self.version = "11.12.26 без према слив энки в 20:20 + 25.12 bulochka 59 too rudnik"
+        self.version = "11.12.26 без према слив энки в 20:20 + 25.12 bulochka 59 too rudnik mob drink in place"
         self.last_restart_at = datetime.datetime.now()
         self.vex_bot_id = 1033007754
         self.bot_id = 577009581
@@ -154,7 +158,7 @@ class RF:
     async def send_command(self, command):
         """Отправляет команду боту и сохраняет её для повтора после CAPTCHA"""
         self.last_command = command
-        await self.client.send_message(self.bot_id, command)
+        return await self.client.send_message(self.bot_id, command)
     async def autoHeal(self):
         print(f"Проверка здоровья перед автолечением: {self.my_health}")
         # Проверяем, что персонаж не мертв
@@ -290,6 +294,7 @@ class RF:
     def isCaveLeaderIdCompare(self, id):
         return id == self.cave_leader_id
     def reset_health(self):
+        self._cancel_mob_direct()
         self.my_health = self.my_max_health = self.hp_binds[0][0]
         self.in_battle = False
         self.is_player_dead = False  # Сбрасываем флаг смерти
@@ -350,6 +355,7 @@ class RF:
                     self.is_player_dead = True  # Устанавливаем флаг смерти
                     print("Здоровье равно или меньше нуля. Игрок умер.")
     async def set_moving_flag(self, duration):
+        self._cancel_mob_direct()
         self.is_moving = True
         self.killed_on_chv = False
         self.na_straj = False
@@ -416,6 +422,8 @@ class RF:
             random_index = random.randint(0, 4)
             await message.click(random_index)
         elif "Вы полны энергии" in message.message and not self.is_in_caves:
+            if await self._accept_mob_direct_full(message):
+                return
             if self.kopka:
                     # если идёт копка — ничего не делаем, ждём окончания
                     await asyncio.sleep(1)
@@ -558,6 +566,7 @@ class RF:
         ) or any(self.victory_name_re.search(line) for line in lstr):
             self.my_health = self.my_max_health = self.hp_binds[0][0]
             self.after_bind = self.last_bind = self.hp_binds[0][1]  # Обновляем текущий бинд
+            self._cancel_mob_direct()
             self.is_player_dead = True
             # await asyncio.sleep(10)
             self.sostav_event.clear()  # сбрасываем старый сигнал
@@ -913,6 +922,8 @@ class RF:
             await self.send_command( "🔪 Атаковать")
         elif any(phrase in line for line in lstr for phrase in ["Энергия: 🔋0/5", "[недостаточно энергии]"]):
             print("нет энергии")
+            if await self._try_mob_direct_drink(message, lstr):
+                return
             await asyncio.sleep(4)
             if not (
                     self.location == "🦇 51-60 Земли Изгнанников" 
@@ -948,6 +959,11 @@ class RF:
             # await asyncio.sleep(2)
             # await self.handle_no_energy()
         elif any(phrase in line for line in lstr for phrase in [f"Энергия: 🔋{i}/5" for i in range(1, 5)]):
+            token = self._mob_direct_current()
+            if token is not None:
+                if token["started"]:
+                    return
+                self._cancel_mob_direct()
             print("есть энергия")
             # Ищем строку с информацией о здоровье во всём сообщении с учётом возможных пробелов и символов
             health_line = next((line for line in lstr if re.search(r"Здоровье: ❤\d+/\d+", line)), None)
@@ -995,6 +1011,10 @@ class RF:
                 print("Строка с информацией о здоровье не найдена.")
         elif any(f"+1 к энергии 🔋{i}/5" in lstr[0] for i in range(1, 6)):
             self.last_energy_message = message  # Сохраняем сообщение о получении энергии
+            if "+1 к энергии 🔋5/5" in lstr[0] and await self._accept_mob_direct_full(message, natural=True):
+                return
+            if self._mob_direct_current() is not None:
+                return
             # Проверяем, увеличилась ли энергия на 4 или 5
             # В последний час до войны (war_in_hour) в пещере шагаем на КАЖДУЮ энергию, не только 4/5
             if (any(f"+1 к энергии 🔋{i}/5" in lstr[0] for i in (4, 5)) or (self.war_in_hour and self.is_in_caves)) and not self.def_rudnik and not self.elka_active:
@@ -1249,6 +1269,154 @@ class RF:
                     await self.wait_for_health_refill()
                     return
             await asyncio.sleep(1)
+    def _mob_direct_allowed(self):
+        return self.is_run and self.mobs and not (
+            self.is_in_caves or self.kopka or self.is_moving or self.waiting_for_captcha
+            or self.is_player_dead or self.in_castle or self.is_training or self.v_terminale
+            or self.chv_is_running or self.is_nacheve_active or self.na_straj
+            or self.na_nashem_altare or self.def_rudnik or self.elka_active
+        )
+    def _cancel_mob_direct(self):
+        token = self._mob_direct_pending
+        if token is not None and token["started"]:
+            # Не повторяем прямую банку автоматически после неясного результата.
+            self._mob_direct_blocked_series = token["series"]
+        self._mob_direct_pending = None
+    def _mob_direct_current(self):
+        token = self._mob_direct_pending
+        if token is not None and (
+            token["series"] != self._mob_drink_series
+            or not self._mob_direct_allowed()
+            or asyncio.get_running_loop().time() >= token["deadline"]
+        ):
+            self._cancel_mob_direct()
+            return None
+        return token
+    async def _try_mob_direct_drink(self, message, lstr):
+        msg_id = getattr(message, "id", None)
+        if self._mob_direct_current() is not None:
+            return True
+        if msg_id is not None and msg_id <= self._mob_direct_last_zero:
+            return True
+        if not (getattr(self, "mob_drink_counter", 0) > 0
+                and self._mob_direct_blocked_series != self._mob_drink_series
+                and msg_id is not None and self._mob_direct_allowed()
+                and self.last_command in ("🔪 Атаковать", "🐺По уровню")
+                and any("Энергия: 🔋0/5" in line for line in lstr)):
+            return False
+        hp = next((self.health_status_re.search(line) for line in lstr
+                   if self.health_status_check_re.search(line)), None)
+        if hp is None or int(hp.group(1)) < self.mob_heal:
+            return False
+        token = {"source": msg_id, "series": self._mob_drink_series,
+                 "started": False, "sent": False, "drink_id": None, "ack": None,
+                 "deadline": asyncio.get_running_loop().time() + 30}
+        self._mob_direct_pending = token
+        self._mob_direct_last_zero = msg_id
+        await asyncio.sleep(4)
+        if self._mob_direct_current() is not token:
+            return True
+        current_health = int(hp.group(1))
+        selected = min(((threshold, cmd) for threshold, cmd in self.hp_binds
+                        if current_health <= threshold), key=lambda pair: pair[0], default=None)
+        if selected:
+            try:
+                await asyncio.wait_for(self.send_command(selected[1]), timeout=10)
+                if self._mob_direct_current() is not token:
+                    return True
+                await asyncio.wait_for(self.wait_for_set_change(), timeout=15)
+            except Exception:
+                if self._mob_direct_pending is token:
+                    self._cancel_mob_direct()
+                return True
+            await asyncio.sleep(1)
+        if self._mob_direct_current() is not token:
+            return True
+        token["started"] = True
+        token["deadline"] = asyncio.get_running_loop().time() + 30
+        try:
+            await self._drink_counted_mob(token["series"], token)
+        except Exception as exc:
+            if self._mob_direct_pending is token:
+                self._cancel_mob_direct()
+            print(f"Прямая банка: действие не подтверждено ({type(exc).__name__})")
+        return True
+    async def _finish_mob_direct_drink(self, token):
+        if self._mob_direct_current() is not token or not token["sent"] or token["ack"] is None:
+            return
+        ack_id, natural = token["ack"]
+        drink_id = token["drink_id"]
+        # Проверяем очередь сообщений после реальной исходящей команды.
+        if drink_id is not None:
+            if ack_id <= drink_id:
+                return
+        elif not natural:
+            return
+        self._mob_direct_pending = None
+        self._mob_direct_last_ack = max(self._mob_direct_last_ack, ack_id)
+        await self.send_command("🐺По уровню")
+    async def _accept_mob_direct_full(self, message, natural=False):
+        msg_id = getattr(message, "id", None)
+        if msg_id is not None and msg_id <= self._mob_direct_last_ack:
+            return True
+        token = self._mob_direct_current()
+        if token is None:
+            return False
+        if msg_id is None or msg_id <= token["source"]:
+            return True
+        if not token["started"]:
+            # Только явные +1 и 5/5 до отправки подтверждают естественное заполнение.
+            if natural:
+                self._mob_direct_pending = None
+                self._mob_direct_last_ack = msg_id
+                await self.send_command("🐺По уровню")
+            return True
+        if token["ack"] is None or msg_id > token["ack"][0]:
+            token["ack"] = (msg_id, natural)
+        await self._finish_mob_direct_drink(token)
+        return True
+    async def _drink_counted_mob(self, series, token=None):
+        if series != self._mob_drink_series or self.mob_drink_counter <= 0:
+            return False
+        if token is None:
+            sent_message = await self.send_command("/drink_102")
+        else:
+            sent_message = await asyncio.wait_for(self.send_command("/drink_102"), timeout=15)
+        if series != self._mob_drink_series:
+            return False
+        self.mob_drink_counter = max(0, self.mob_drink_counter - 1)
+        if token is not None:
+            token["sent"] = True
+            token["drink_id"] = getattr(sent_message, "id", None)
+            await self._finish_mob_direct_drink(token)
+            try:
+                await asyncio.wait_for(self._report_mob_drink(series), timeout=5)
+            except Exception as exc:
+                print(f"Не удалось сообщить остаток банок ({type(exc).__name__})")
+        else:
+            await self._report_mob_drink(series)
+        return series == self._mob_drink_series
+    async def _report_mob_drink(self, series):
+        if series != self._mob_drink_series:
+            return
+        print(f"Выпито /drink_102, осталось: {self.mob_drink_counter}")
+        # Проверяем, остались ли еще банки
+        if self.mob_drink_counter > 0:
+            # Отправляем или редактируем сообщение о прогрессе
+            if self.drink_status_message_id is None:
+                # Первое сообщение - отправляем новое
+                message = await self.client.send_message(self.cave_leader_id, f"осталось выпить {self.mob_drink_counter} банок")
+                if series == self._mob_drink_series:
+                    self.drink_status_message_id = message.id
+            else:
+                # Редактируем существующее сообщение
+                await self.client.edit_message(self.cave_leader_id, self.drink_status_message_id, f"осталось выпить {self.mob_drink_counter} банок")
+        else:
+            # Все банки выпиты - отправляем финальное сообщение
+            if self.drink_status_message_id is not None:
+                await self.client.edit_message(self.cave_leader_id, self.drink_status_message_id, f"вы выпили {self.mob_drink_total} банок, вы красавчик")
+                if series == self._mob_drink_series:
+                    self.drink_status_message_id = None  # Сбрасываем ID сообщения
     async def gokragi(self):  # отправка на чв после смерти
         print("отправка на чв победа или рес")
         while True:
@@ -1262,24 +1430,8 @@ class RF:
                     # если _моб N был задан и остались повторы
                     if hasattr(self, "mob_drink_counter") and self.mob_drink_counter > 0:
                         await asyncio.sleep(1)
-                        await self.send_command("/drink_102")
-                        self.mob_drink_counter -= 1
-                        print(f"Выпито /drink_102, осталось: {self.mob_drink_counter}")
-                        # Проверяем, остались ли еще банки
-                        if self.mob_drink_counter > 0:
-                            # Отправляем или редактируем сообщение о прогрессе
-                            if self.drink_status_message_id is None:
-                                # Первое сообщение - отправляем новое
-                                message = await self.client.send_message(self.cave_leader_id, f"осталось выпить {self.mob_drink_counter} банок")
-                                self.drink_status_message_id = message.id
-                            else:
-                                # Редактируем существующее сообщение
-                                await self.client.edit_message(self.cave_leader_id, self.drink_status_message_id, f"осталось выпить {self.mob_drink_counter} банок")
-                        else:
-                            # Все банки выпиты - отправляем финальное сообщение
-                            if self.drink_status_message_id is not None:
-                                await self.client.edit_message(self.cave_leader_id, self.drink_status_message_id, f"вы выпили {self.mob_drink_total} банок, вы красавчик")
-                                self.drink_status_message_id = None  # Сбрасываем ID сообщения
+                        if not await self._drink_counted_mob(self._mob_drink_series):
+                            return
                         await self.wait_for_energy_full()
                         await asyncio.sleep(1)
                         await self.send_command(self.location)
@@ -1963,6 +2115,9 @@ class RF:
         """Логика команды _моб: запомнить N банок, при копке — в ген. штаб, иначе — на локацию"""
         if self.is_in_caves:
             return
+        self._cancel_mob_direct()
+        self._mob_drink_series += 1
+        self._mob_direct_blocked_series = None
         match = re.search(r"_моб\s+(\d+)", message_text)
         self.mob_drink_counter = int(match.group(1)) if match else 0  # 0 = не пить
         self.mob_drink_total = self.mob_drink_counter  # Сохраняем общее количество для финального сообщения
